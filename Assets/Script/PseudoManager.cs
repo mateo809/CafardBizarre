@@ -1,10 +1,6 @@
 using PurrNet;
-using PurrLobby;
 using TMPro;
 using UnityEngine;
-#if STEAMWORKS_NET
-using Steamworks;
-#endif
 
 public class PseudoManager : NetworkBehaviour
 {
@@ -26,9 +22,7 @@ public class PseudoManager : NetworkBehaviour
 
         if (isOwner)
         {
-            string steamID = GetLocalSteamID();
-            string pseudo = GetPlayerPseudoFromLobbyByID(steamID);
-            SendPseudoToServerRPC(pseudo);
+            SendPseudoToServerRPC(Cafard.SteamService.PlayerName());
         }
     }
 
@@ -57,6 +51,8 @@ public class PseudoManager : NetworkBehaviour
             _pseudoText.text = playerPseudo.value;
         }
 
+        // La camÃ©ra du joueur n'existe pas encore au moment du spawn.
+        if (_mainCamera == null || !_mainCamera.isActiveAndEnabled) _mainCamera = Camera.main;
         if (_pseudoCanvas == null || _mainCamera == null) return;
 
         if (isOwner)
@@ -74,83 +70,20 @@ public class PseudoManager : NetworkBehaviour
 
         _pseudoCanvas.gameObject.SetActive(true);
 
-        // Faire regarder le texte vers la caméra
+        // Faire regarder le texte vers la camÃ©ra
         Vector3 directionToCamera = _mainCamera.transform.position - _pseudoCanvas.transform.position;
         _pseudoCanvas.transform.rotation = Quaternion.LookRotation(directionToCamera);
 
-        // Ajouter une rotation de 180° sur l'axe Y pour que le texte soit dans le bon sens
+        // Ajouter une rotation de 180Â° sur l'axe Y pour que le texte soit dans le bon sens
         _pseudoCanvas.transform.Rotate(0, 180f, 0, Space.Self);
     }
 
     [ServerRpc]
     private void SendPseudoToServerRPC(string pseudo)
     {
-        SyncPseudoToAllClientsRPC(pseudo);
-    }
-
-    [ObserversRpc]
-    private void SyncPseudoToAllClientsRPC(string pseudo)
-    {
-        playerPseudo.value = pseudo;
-        Debug.Log($"[PseudoManager] Pseudo synchronisé: {pseudo}");
-    }
-
-    private string GetLocalSteamID()
-    {
-#if STEAMWORKS_NET
-        try
-        {
-            var steamID = SteamUser.GetSteamID();
-            string id = steamID.m_SteamID.ToString();
-            Debug.Log($"[PseudoManager] Local Steam ID: {id}");
-            return id;
-        }
-        catch (System.Exception ex)
-        {
-            Debug.LogError($"[PseudoManager] Error getting Steam ID: {ex.Message}");
-        }
-#endif
-        return "0";
-    }
-
-    private string GetPlayerPseudoFromLobbyByID(string steamID)
-    {
-        LobbyManager lobbyManager = FindObjectOfType<LobbyManager>();
-
-        if (lobbyManager == null)
-        {
-            Debug.LogWarning("[PseudoManager] LobbyManager not found.");
-            return "Player";
-        }
-
-        var currentLobby = lobbyManager.CurrentLobby;
-
-        if (!currentLobby.IsValid || currentLobby.Members == null || currentLobby.Members.Count == 0)
-        {
-            Debug.LogWarning("[PseudoManager] Current lobby is invalid or has no members.");
-            return "Player";
-        }
-
-        Debug.Log($"[PseudoManager] Looking for Steam ID: {steamID}");
-        Debug.Log($"[PseudoManager] Lobby members count: {currentLobby.Members.Count}");
-
-        for (int i = 0; i < currentLobby.Members.Count; i++)
-        {
-            var member = currentLobby.Members[i];
-            Debug.Log($"[PseudoManager] [{i}] ID: {member.Id}, Name: {member.DisplayName}");
-        }
-
-        foreach (var member in currentLobby.Members)
-        {
-            if (member.Id == steamID)
-            {
-                Debug.Log($"[PseudoManager]  Found matching member: {member.DisplayName}");
-                return member.DisplayName;
-            }
-        }
-
-        Debug.LogWarning($"[PseudoManager] Steam ID {steamID} not found in lobby members.");
-        return "Player";
+        // Une SyncVar n'est Ã©crite que par le serveur ; elle arrive ensuite chez tout le monde, retardataires compris.
+        string clean = (pseudo ?? "").Replace("|", " ").Replace(";", " ").Replace("<", " ").Trim();
+        playerPseudo.value = clean.Length == 0 ? "Cafard" : clean.Length > 24 ? clean.Substring(0, 24) : clean;
     }
 
     private void OnDestroy()

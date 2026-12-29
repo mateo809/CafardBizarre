@@ -1,76 +1,50 @@
-using PurrNet;
 using System.Collections.Generic;
+using Cafard;
+using PurrNet;
 using UnityEngine;
 
+/// <summary>Le conteneur du recÃ©leur : tout ce qui tombe dedans est vendu, une seule fois, par le serveur.</summary>
 public class ShopZone : NetworkBehaviour
 {
+    public static ShopZone Instance { get; private set; }
+
     [Header("Shop Settings")]
     [SerializeField] private GlobalEconomyManager _globalEconomyManager;
+    [SerializeField] private float _sellRange = 3.2f;
 
-    private Dictionary<GameObject, int> _itemsInZone = new Dictionary<GameObject, int>();
-    private HashSet<GameObject> _soldItems = new HashSet<GameObject>();
+    private readonly HashSet<ItemPickUp> _sold = new HashSet<ItemPickUp>();
+
+    private void Awake() => Instance = this;
+
+    private void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+    }
+
+    public bool IsNear(Vector3 position)
+    {
+        Vector3 delta = position - transform.position;
+        delta.y *= 0.5f;
+        return delta.magnitude <= _sellRange;
+    }
 
     private void OnTriggerEnter(Collider other)
     {
-        if (other.gameObject.layer != LayerMask.NameToLayer("Item"))
-            return;
-
-        GameObject item = other.gameObject;
-
-        if (_soldItems.Contains(item))
-            return;
-
-        ItemPickUp itemData = item.GetComponent<ItemPickUp>();
-        if (itemData == null)
-            return;
-
-        int price = itemData.price;
-
-        if (_itemsInZone.ContainsKey(item))
-            return;
-
-        _itemsInZone.Add(item, price);
-
-        RequestUpdateScore(price);
-
-        AudioController.Instance.PlaySound(AudioType.SellItem, AudioSourceType.Game);
-
-        // marque comme vendu définitivement
-        _soldItems.Add(item);
+        if (!isServer) return;
+        ItemPickUp item = other.GetComponentInParent<ItemPickUp>();
+        if (item != null && item.Holder == null) Sell(item);
     }
 
-    private void OnTriggerExit(Collider other)
+    /// <summary>Serveur seulement.</summary>
+    public void Sell(ItemPickUp item)
     {
-        if (other.gameObject.layer != LayerMask.NameToLayer("Item"))
-            return;
+        GlobalEconomyManager director = _globalEconomyManager != null ? _globalEconomyManager : GlobalEconomyManager._instance;
+        if (!isServer || item == null || item.Sold || director == null || !director.NightRunning) return;
+        _sold.RemoveWhere(old => old == null);
+        if (!_sold.Add(item)) return;
 
-        GameObject item = other.gameObject;
-
-        if (_itemsInZone.ContainsKey(item))
-        {
-            _itemsInZone.Remove(item);
-        }
-    }
-
-    private void RequestUpdateScore(int delta)
-    {
-        if (isServer)
-            UpdateScoreOnServer(delta);
-        else
-            UpdateScoreRPC(delta);
-    }
-
-    [ServerRpc]
-    private void UpdateScoreRPC(int delta)
-    {
-        UpdateScoreOnServer(delta);
-    }
-
-    [ServerOnly]
-    private void UpdateScoreOnServer(int delta)
-    {
-        _globalEconomyManager.totalMoney.value += delta;
-
-        Debug.Log($" Score mis à jour: +{delta} | Total: {_globalEconomyManager.totalMoney.value}");
+        item.Sold = true;
+        director.OnItemSold(item);
+        Destroy(item.gameObject);
     }
 }

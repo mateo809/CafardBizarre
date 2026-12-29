@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 1073166212892499065}
   - component: {fileID: 1244830782853617758}
   - component: {fileID: -772586505366452810}
+  - component: {fileID: 5418820017734402291}
   m_Layer: 9
   m_Name: POISSONGLOBE
   m_TagString: Untagged
@@ -72,6 +73,7 @@ MonoBehaviour:
   amount: 1
   weight: 4
   price: 50
+  kind: 5
   owner: {fileID: 0}
 --- !u!114 &-772586505366452810
 MonoBehaviour:
@@ -233,6 +235,7 @@ MonoBehaviour:
   amount: 1
   weight: 1
   price: 10
+  kind: 5
   owner: {fileID: 0}
 --- !u!114 &6131979973898423739
 MonoBehaviour:
@@ -265,3 +268,30 @@ MonoBehaviour:
   _characterControllerPatch: 0
   _ownerAuth: 1
   _interpolationTiming: 0
+--- !u!54 &5418820017734402291
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2552376449774683518}
+  serializedVersion: 5
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_Constraints: 0
+  m_CollisionDetection: 0

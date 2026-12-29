@@ -160,7 +160,7 @@ namespace PurrLobby.Providers
             if (!IsSteamClientAvailable)
                 return Task.FromResult(new List<LobbyUser>());
 
-            return Task.FromResult(GetLobbyUsers(Steamworks.SteamUser.GetSteamID()));
+            return Task.FromResult(GetLobbyUsers(_currentLobby));
         }
 
         public Task<string> GetLocalUserIdAsync()
@@ -200,13 +200,15 @@ namespace PurrLobby.Providers
         
         private async void RunSteamCallbacks()
         {
-            var runCallbacks = true;
-            while (runCallbacks)
+            // S'arrête avec l'objet : sinon chaque retour au menu ajoutait une boucle de plus.
+            while (this != null && Application.isPlaying)
             {
                 SteamAPI.RunCallbacks();
                 await Task.Delay(16);
             }
         }
+
+        private void OnDestroy() => Shutdown();
 
         public Task InviteFriendAsync(FriendUser user)
         {
@@ -404,7 +406,14 @@ namespace PurrLobby.Providers
 
         public void Shutdown()
         {
-            //Not needed
+            _avatarImageLoadedCallback?.Dispose();
+            _lobbyDataUpdateCallback?.Dispose();
+            _lobbyChatUpdateCallback?.Dispose();
+            _gameLobbyJoinRequestedCallback?.Dispose();
+            _avatarImageLoadedCallback = null;
+            _lobbyDataUpdateCallback = null;
+            _lobbyChatUpdateCallback = null;
+            _gameLobbyJoinRequestedCallback = null;
         }
 
         private List<LobbyUser> GetLobbyUsers(Steamworks.CSteamID lobbyId)
@@ -651,6 +660,7 @@ namespace PurrLobby.Providers
 
         private void OnGameLobbyJoinRequested(Steamworks.GameLobbyJoinRequested_t callback)
         {
+            if (OfflineMode.InMatch) return;
             var lobbyId = callback.m_steamIDLobby;
             //PurrLogger.Log($"Invite accepted. Joining lobby {lobbyId.m_SteamID}");
 

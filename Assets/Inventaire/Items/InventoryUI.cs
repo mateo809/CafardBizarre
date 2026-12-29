@@ -9,7 +9,7 @@ public class InventorySetSlot : NetworkBehaviour
     [Header("UI")]
     [SerializeField] private GameObject slotPrefab;
 
-    [Header("Sprite par défaut quand le slot est vide")]
+    [Header("Sprite par dÃ©faut quand le slot est vide")]
     [SerializeField] private Sprite emptySprite;
 
     [Header("Recherche du parent UI")]
@@ -24,14 +24,15 @@ public class InventorySetSlot : NetworkBehaviour
     protected override void OnSpawned()
     {
         base.OnSpawned();
-        StartCoroutine(FindParentWithRetry());
+        // Seul l'inventaire du joueur local s'affiche Ã  l'Ã©cran.
+        if (isOwner) StartCoroutine(FindParentWithRetry());
     }
 
     private IEnumerator FindParentWithRetry()
     {
         int retryCount = 0;
 
-        while (retryCount < maxRetries)
+        while (retryCount < Mathf.Max(maxRetries, 600))
         {
             GameObject parentGO = GameObject.FindWithTag(parentTag) ?? GameObject.Find(parentName);
 
@@ -39,8 +40,6 @@ public class InventorySetSlot : NetworkBehaviour
             {
                 _slotParent = parentGO.transform;
                 _initialized = true;
-
-                Debug.Log($"[InventorySetSlot] Parent trouvé pour {gameObject.name}");
                 yield break;
             }
 
@@ -48,14 +47,12 @@ public class InventorySetSlot : NetworkBehaviour
             yield return new WaitForSeconds(retryDelay);
         }
 
-        Debug.LogError($"[InventorySetSlot] Parent introuvable pour {gameObject.name} !");
     }
 
     public void RefreshUI(List<InventorySlot> slots)
     {
         if (!_initialized || _slotParent == null)
         {
-            Debug.LogWarning("[InventorySetSlot] Parent non initialisé, RefreshUI ignoré.");
             return;
         }
 

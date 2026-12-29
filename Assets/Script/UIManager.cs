@@ -6,16 +6,21 @@ public class UIManager : MonoBehaviour
 
     public static UIManager Instance { get; private set; }
 
-    [Header("Canvas (laisser vide = auto-dÈtection au dÈmarrage)")]
+    [Header("Canvas (laisser vide = auto-d√©tection au d√©marrage)")]
     [SerializeField] private Canvas _mainCanvas;
 
-    [Header("DÈlai entre chaque tentative (secondes)")]
+    [Header("D√©lai entre chaque tentative (secondes)")]
     [SerializeField] private float _retryInterval = 0.1f;
 
-    [Header("Nombre maximum de tentatives (0.1 s chacune ? 50 = 5 s)")]
+    [Header("Nombre maximum de tentatives (gard√© pour la sc√®ne, l'attente est d√©sormais sans limite)")]
     [SerializeField] private int _maxRetries = 50;
 
     private bool _isReady = false;
+
+    private void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+    }
 
     private void Awake()
     {
@@ -40,7 +45,7 @@ public class UIManager : MonoBehaviour
     {
         int retryCount = 0;
 
-        while (retryCount < _maxRetries)
+        while (this != null)
         {
             Canvas canvas = FindCanvas();
 
@@ -48,16 +53,12 @@ public class UIManager : MonoBehaviour
             {
                 _mainCanvas = canvas;
                 _isReady = true;
-                Debug.Log($"[UIManager] Canvas trouvÈ aprËs {retryCount + 1} tentative(s) : '{canvas.gameObject.name}'");
                 yield break;
             }
 
             retryCount++;
             yield return new WaitForSeconds(_retryInterval);
         }
-
-        Debug.LogError("[UIManager] Canvas introuvable aprËs 5 secondes ! " +
-                       "Assignez-le manuellement dans l'Inspector ou taguez-le 'Canvas'.");
     }
 
     private static Canvas FindCanvas()
@@ -70,9 +71,10 @@ public class UIManager : MonoBehaviour
                 return c;
         }
 
-        foreach (Canvas c in FindObjectsOfType<Canvas>())
+        foreach (Canvas c in FindObjectsByType<Canvas>(FindObjectsSortMode.None))
         {
-            if (c.gameObject.activeInHierarchy)
+            // Ni un panneau dans le d√©cor, ni un menu temporaire (ceux-l√† ont un ordre d'affichage positif).
+            if (c.gameObject.activeInHierarchy && c.isRootCanvas && c.renderMode == RenderMode.ScreenSpaceOverlay && c.sortingOrder == 0)
                 return c;
         }
 
@@ -87,7 +89,7 @@ public class UIManager : MonoBehaviour
     {
         if (!_isReady || _mainCanvas == null)
         {
-            Debug.LogWarning("[UIManager] InstantiateInCanvas appelÈ avant que le Canvas soit prÍt.");
+            Debug.LogWarning("[UIManager] InstantiateInCanvas appel√© avant que le Canvas soit pr√™t.");
             return null;
         }
 
@@ -109,7 +111,8 @@ public class UIManager : MonoBehaviour
         }
 
         float elapsed = 0f;
-        float timeout = _maxRetries * _retryInterval;
+        // Le Canvas n'appara√Æt qu'apr√®s l'intro : on patiente bien plus longtemps qu'elle.
+        float timeout = 120f;
 
         while (!_isReady && elapsed < timeout)
         {
@@ -123,7 +126,7 @@ public class UIManager : MonoBehaviour
         }
         else
         {
-            Debug.LogError("[UIManager] WaitUntilReady : timeout atteint, UIManager jamais prÍt.");
+            Debug.LogError("[UIManager] WaitUntilReady : timeout atteint, UIManager jamais pr√™t.");
         }
     }
 }

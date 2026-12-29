@@ -56,7 +56,6 @@ public class InventoryManager : MonoBehaviour
 
                 if (amount <= 0)
                 {
-                    Debug.Log($"Added {itemToAdd.itemName} x{actualAdded} to existing stack.");
                     if (inventoryUI != null) inventoryUI.RefreshUI(inventorySlots);
                     return true;
                 }
@@ -67,7 +66,6 @@ public class InventoryManager : MonoBehaviour
         {
             if (inventorySlots.Count >= maxSlots)
             {
-                Debug.Log("Inventory is full. Remaining items not added.");
                 if (inventoryUI != null) inventoryUI.RefreshUI(inventorySlots);
                 return false;
             }
@@ -78,7 +76,6 @@ public class InventoryManager : MonoBehaviour
             inventorySlots.Add(newSlot);
 
             amount -= qtyToAdd;
-            Debug.Log($"Added new slot for {itemToAdd.itemName} x{qtyToAdd} at price {price}.");
         }
 
         if (inventoryUI != null) inventoryUI.RefreshUI(inventorySlots);
@@ -93,19 +90,16 @@ public class InventoryManager : MonoBehaviour
 
         if (slot == null)
         {
-            Debug.Log($"Item {itemToRemove.itemName} not found in inventory.");
             return false;
         }
 
         if (slot.quantity > amount)
         {
             slot.quantity -= amount;
-            Debug.Log($"Removed {itemToRemove.itemName} x{amount}. Remaining: {slot.quantity}");
         }
         else
         {
             inventorySlots.Remove(slot);
-            Debug.Log($"Removed last stack of {itemToRemove.itemName}.");
         }
 
         if (inventoryUI != null) inventoryUI.RefreshUI(inventorySlots);

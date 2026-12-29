@@ -520,7 +520,8 @@ public class RoachController : NetworkBehaviour
 
         if (item.TryGetComponent(out ItemPickUp itemPickUp))
         {
-            itemPickUp.Interact(gameObject);
+            if (TryGetComponent(out InventoryManager inventory))
+                inventory.AddItem(itemPickUp.itemData, itemPickUp.amount, itemPickUp.price);
             _currentWeight = itemPickUp.weight;
         }
 

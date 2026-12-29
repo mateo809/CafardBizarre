@@ -39,7 +39,8 @@ public class SkinSelectionUI : MonoBehaviour
     {
         SkinUnlockManager.Instance.LoadUnlockedFromBackend(_backendCaller, () =>
         {
-            BuildSlots();
+            // Le backend peut rÃ©pondre aprÃ¨s la fermeture du menu.
+            if (this != null) BuildSlots();
         });
     }
 
@@ -80,8 +81,8 @@ public class SkinSelectionUI : MonoBehaviour
     }
 
     /// <summary>
-    /// Appelé quand on clique sur un slot débloqué.
-    /// Sélectionne, équipe immédiatement et envoie au backend.
+    /// AppelÃ© quand on clique sur un slot dÃ©bloquÃ©.
+    /// SÃ©lectionne, Ã©quipe immÃ©diatement et envoie au backend.
     /// </summary>
     public void SelectSkin(string skinId)
     {
@@ -100,8 +101,6 @@ public class SkinSelectionUI : MonoBehaviour
         // Applique visuellement sur le joueur
         if (_localPlayerSkin != null)
             _localPlayerSkin.ApplySkin(skinId);
-        else
-            Debug.LogWarning("[SkinSelectionUI] _localPlayerSkin non assigné.");
 
         // Envoie au backend si possible
         if (_backendCaller != null && int.TryParse(skinId, out int skinIdInt))
@@ -114,8 +113,6 @@ public class SkinSelectionUI : MonoBehaviour
 
         RefreshAllSlots();
         UpdateSelectedLabel();
-
-        Debug.Log($"[SkinSelectionUI] Skin équipé : {skinId}");
     }
 
     public void OnLockedSkinClicked(SkinData skin)
@@ -124,7 +121,7 @@ public class SkinSelectionUI : MonoBehaviour
             _lockedMessage.SetActive(true);
 
         if (_selectedNameLabel != null && skin != null)
-            _selectedNameLabel.text = $"{skin.skinName} — Verrouillé";
+            _selectedNameLabel.text = Cafard.Loc.T("hat.locked", skin.skinName);
     }
 
     private void RefreshAllSlots()
@@ -139,7 +136,7 @@ public class SkinSelectionUI : MonoBehaviour
 
         if (string.IsNullOrEmpty(CurrentSelectedSkinId))
         {
-            _selectedNameLabel.text = "Aucun skin sélectionné";
+            _selectedNameLabel.text = Cafard.Loc.T("hat.none");
             return;
         }
 

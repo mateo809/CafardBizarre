@@ -14,11 +14,9 @@ public class SkinApplierOnSpawn : NetworkBehaviour
             return;
 
         string skinId = PlayerPrefs.GetString(SELECTED_SKIN_PREF, "");
-        Debug.Log($"[SkinApplier] Loaded skinId = '{skinId}'");
 
         if (string.IsNullOrEmpty(skinId))
         {
-            Debug.Log("[SkinApplier] Aucun skin sauvegardé.");
             return;
         }
 
@@ -30,6 +28,5 @@ public class SkinApplierOnSpawn : NetworkBehaviour
         }
 
         attachment.ApplySkin(skinId);
-        Debug.Log($"[SkinApplier] Skin appliqué au spawn : {skinId}");
     }
 }

@@ -44,3 +44,27 @@ MonoBehaviour:
   - prefab: {fileID: 7761971533017685566, guid: 03877960f68b78640a3a6ba2ed3f927a, type: 3}
     pooled: 0
     warmupCount: 5
+  - prefab: {fileID: 4550590748460552211, guid: ab731b419fe07c043824ad8c52e3007e, type: 3}
+    pooled: 0
+    warmupCount: 5
+  - prefab: {fileID: 8585412762789678189, guid: 8cbed18086e38b346ad60f4d810c0976, type: 3}
+    pooled: 0
+    warmupCount: 5
+  - prefab: {fileID: 4253122476903008548, guid: d3d85f7fe59a27c4ebfa63b38697df43, type: 3}
+    pooled: 0
+    warmupCount: 5
+  - prefab: {fileID: 7847988091032724994, guid: 506ba538d43765f4d8ad5e34c4c3b2c2, type: 3}
+    pooled: 0
+    warmupCount: 5
+  - prefab: {fileID: 4150936898064136088, guid: 9f89dce73a1635e4da301dd3bd7558ff, type: 3}
+    pooled: 0
+    warmupCount: 5
+  - prefab: {fileID: 2552376449774683518, guid: 8571dd6bcdb686944bbdc1bd6ce11ea1, type: 3}
+    pooled: 0
+    warmupCount: 5
+  - prefab: {fileID: 6080121492822499465, guid: b9a025f4070638e4383fec9424ef5e0d, type: 3}
+    pooled: 0
+    warmupCount: 5
+  - prefab: {fileID: 4829705869680054978, guid: b472c7d2bd66e3944b0b062e338d6bdc, type: 3}
+    pooled: 0
+    warmupCount: 5

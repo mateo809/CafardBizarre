@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+using Cafard;
 using UnityEngine;
 using PurrNet;
 
@@ -17,7 +17,7 @@ public class CarControl : NetworkBehaviour
     [Header("Volant")]
     public GameObject steeringWheel;
 
-    [Header("Si�ges")]
+    [Header("Sièges")]
     public Transform[] seatPoints = new Transform[4];
 
     [Header("Audio")]
@@ -35,7 +35,10 @@ public class CarControl : NetworkBehaviour
 
     private Rigidbody _rb;
     private float _currentTurnAngle = 0f;
-    private bool _radioPlayed;
+    private bool _engineOn;
+    private float _nextNoise;
+    private float _nextHonk;
+    private float _nextSeatCheck;
 
     private void Awake()
     {
@@ -53,7 +56,25 @@ public class CarControl : NetworkBehaviour
     private void FixedUpdate()
     {
         if (!isServer) return;
+        FreeAbandonedSeats();
         ApplyDrive(syncedMotor.value, syncedSteer.value, syncedBrake.value);
+
+        // Un moteur qui tourne s'entend de loin.
+        if (Mathf.Abs(syncedMotor.value) > 0.1f && Time.time >= _nextNoise)
+        {
+            _nextNoise = Time.time + 1f;
+            NoiseSystem.Emit(transform.position, 9f);
+        }
+    }
+
+    private void Update()
+    {
+        // Chaque machine entend le moteur tant que quelqu'un est au volant.
+        bool running = !string.IsNullOrEmpty(seat0.value);
+        if (running == _engineOn || AudioController.Instance == null) return;
+        _engineOn = running;
+        if (running) AudioController.Instance.PlayLoopedSound(carAudioType, carAudioSourceType, this);
+        else AudioController.Instance.StopSound(carAudioType, this);
     }
 
     private void LateUpdate()
@@ -64,10 +85,8 @@ public class CarControl : NetworkBehaviour
 
     public int GetFreeSeat()
     {
-        if (string.IsNullOrEmpty(seat0.value)) return 0;
-        if (string.IsNullOrEmpty(seat1.value)) return 1;
-        if (string.IsNullOrEmpty(seat2.value)) return 2;
-        if (string.IsNullOrEmpty(seat3.value)) return 3;
+        for (int i = 0; i < 4; i++)
+            if (string.IsNullOrEmpty(GetSeatOccupant(i))) return i;
         return -1;
     }
 
@@ -77,30 +96,56 @@ public class CarControl : NetworkBehaviour
         return seatPoints[seatIndex];
     }
 
+    /// <summary>L'identifiant réseau marche aussi hors ligne, contrairement au SteamID.</summary>
+    private static string SeatKey(RoachController1 player) => player.owner.HasValue ? player.owner.Value.ToString() : "";
+
+    private int SeatOf(string key)
+    {
+        if (string.IsNullOrEmpty(key)) return -1;
+        for (int i = 0; i < 4; i++)
+            if (GetSeatOccupant(i) == key) return i;
+        return -1;
+    }
+
+    /// <summary>Un joueur déconnecté en route ne bloque pas son siège.</summary>
+    private void FreeAbandonedSeats()
+    {
+        if (Time.time < _nextSeatCheck) return;
+        _nextSeatCheck = Time.time + 2f;
+        for (int i = 0; i < 4; i++)
+        {
+            string key = GetSeatOccupant(i);
+            if (string.IsNullOrEmpty(key)) continue;
+            bool present = false;
+            foreach (RoachController1 roach in RoachController1.All)
+                if (roach != null && SeatKey(roach) == key) present = true;
+            if (!present) ReleaseSeat(i);
+        }
+    }
+
+    private void ReleaseSeat(int seatIndex)
+    {
+        SetSeatOccupant(seatIndex, "");
+        if (seatIndex != 0) return;
+        syncedMotor.value = 0f;
+        syncedSteer.value = 0f;
+        syncedBrake.value = true;
+    }
+
     [ServerRpc(requireOwnership: false)]
     public void Server_TrySit(RoachController1 player)
     {
         if (player == null) return;
-
-        string id = player.steamId.value;
-        if (string.IsNullOrEmpty(id) || id == "0") return;
-
-        for (int i = 0; i < 4; i++)
-            if (GetSeatOccupant(i) == id)
-                return;
+        string key = SeatKey(player);
+        if (string.IsNullOrEmpty(key) || SeatOf(key) >= 0) return;
 
         int freeSeat = GetFreeSeat();
         if (freeSeat == -1) return;
 
-        SetSeatOccupant(freeSeat, id);
-
-        if (freeSeat == 0)
-        {
-            GiveOwnership(player.owner, false);
-            PlayCarSound();
-        }
-
-        syncedBrake.value = false;
+        SetSeatOccupant(freeSeat, key);
+        // La voiture reste simulée par le serveur : donner la propriété au conducteur
+        // la figeait dès que ce n'était pas l'hôte qui conduisait.
+        if (freeSeat == 0) syncedBrake.value = false;
         Observers_OnEntered(player.gameObject, freeSeat);
     }
 
@@ -108,64 +153,54 @@ public class CarControl : NetworkBehaviour
     public void Server_TryExit(RoachController1 player)
     {
         if (player == null) return;
-
-        string id = player.steamId.value;
-        if (string.IsNullOrEmpty(id)) return;
-
-        int seatIndex = -1;
-        for (int i = 0; i < 4; i++)
-        {
-            if (GetSeatOccupant(i) == id)
-            {
-                seatIndex = i;
-                break;
-            }
-        }
-
+        int seatIndex = SeatOf(SeatKey(player));
         if (seatIndex == -1) return;
 
-        SetSeatOccupant(seatIndex, "");
-
-        if (seatIndex == 0)
-        {
-            syncedMotor.value = 0f;
-            syncedSteer.value = 0f;
-            syncedBrake.value = true;
-            RemoveOwnership();
-        }
-
+        ReleaseSeat(seatIndex);
         Observers_OnExited(player.gameObject, GetExitPosition(seatIndex));
     }
 
-    [ServerRpc(requireOwnership: true)]
-    public void Server_SendDriverInput(float motor, float steer, bool brake)
+    [ServerRpc(requireOwnership: false)]
+    public void Server_SendDriverInput(float motor, float steer, bool brake, RPCInfo info = default)
     {
-        if (string.IsNullOrEmpty(seat0.value)) return;
+        if (seat0.value != info.sender.ToString()) return;
 
         syncedMotor.value = Mathf.Clamp(motor, -1f, 1f);
         syncedSteer.value = Mathf.Clamp(steer, -1f, 1f);
         syncedBrake.value = brake;
     }
 
+    /// <summary>Klaxon : attire tous les humains vers la voiture. Une diversion comme une autre.</summary>
+    [ServerRpc(requireOwnership: false)]
+    public void HonkServerRpc()
+    {
+        if (Time.time < _nextHonk) return;
+        _nextHonk = Time.time + 1.5f;
+        NoiseSystem.Emit(transform.position, 30f);
+        HonkObserversRpc();
+    }
+
+    [ObserversRpc]
+    private void HonkObserversRpc()
+    {
+        Fx.Ring(transform.position, Ink.Gold, 6f, 0.7f);
+        Fx.Popup(transform.position + Vector3.up * 2.2f, Loc.T("fx.honk"), Ink.Gold, 5f);
+        if (AudioController.Instance != null)
+            AudioController.Instance.PlaySound(AudioType.SellItem, AudioSourceType.Mob, transform.position);
+    }
+
     [ObserversRpc]
     private void Observers_OnEntered(GameObject playerGo, int seatIndex)
     {
-        if (playerGo == null) return;
-
-        var player = playerGo.GetComponent<RoachController1>();
-        if (player != null)
+        if (playerGo != null && playerGo.TryGetComponent(out RoachController1 player))
             player.OnEnteredVehicle(this, seatIndex);
     }
 
     [ObserversRpc]
     private void Observers_OnExited(GameObject playerGo, Vector3 exitPos)
     {
-        if (playerGo == null) return;
-
-        var player = playerGo.GetComponent<RoachController1>();
-        if (player != null)
+        if (playerGo != null && playerGo.TryGetComponent(out RoachController1 player))
             player.OnExitedVehicle(exitPos);
-        StopCarSound();
     }
 
     private void ApplyDrive(float motor, float steer, bool brake)
@@ -230,24 +265,8 @@ public class CarControl : NetworkBehaviour
         if (seatIndex < 0 || seatIndex >= seatPoints.Length || seatPoints[seatIndex] == null)
             return transform.position + transform.right * 2f;
 
-        return seatPoints[seatIndex].position + transform.right * 2f;
-    }
-
-    // CORRECTION : PlayLoopedSound au lieu de PlaySound
-    private void PlayCarSound()
-    {
-        if (_radioPlayed) return;
-        _radioPlayed = true;
-
-        AudioController.Instance.PlayLoopedSound(carAudioType, carAudioSourceType);
-    }
-
-    // CORRECTION : carAudioType au lieu de AudioType.Car en dur
-    private void StopCarSound()
-    {
-        if (!_radioPlayed) return;
-        _radioPlayed = false;
-
-        AudioController.Instance.StopSound(carAudioType);
+        // Chacun descend de son côté de la voiture.
+        float side = transform.InverseTransformPoint(seatPoints[seatIndex].position).x < 0f ? -1f : 1f;
+        return seatPoints[seatIndex].position + transform.right * (2f * side) + Vector3.up * 0.3f;
     }
 }

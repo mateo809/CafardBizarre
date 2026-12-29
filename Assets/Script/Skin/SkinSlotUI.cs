@@ -32,7 +32,7 @@ public class SkinSlotUI : MonoBehaviour
         _button.onClick.RemoveAllListeners();
         _button.onClick.AddListener(OnClick);
 
-        // Cacher le slot entier si le skin n'est pas débloqué
+        // Cacher le slot entier si le skin n'est pas dÃ©bloquÃ©
         bool unlocked = SkinUnlockManager.Instance.IsSkinUnlocked(skin);
         gameObject.SetActive(unlocked);
 
@@ -49,7 +49,7 @@ public class SkinSlotUI : MonoBehaviour
         gameObject.SetActive(unlocked);
 
         if (_lockedOverlay != null)
-            _lockedOverlay.SetActive(false); // Plus utile, le slot est caché si locked
+            _lockedOverlay.SetActive(false); // Plus utile, le slot est cachÃ© si locked
 
         if (_selectedOutline != null)
             _selectedOutline.SetActive(selected);

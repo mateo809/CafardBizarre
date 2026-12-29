@@ -3,12 +3,13 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine.UI;
 
+/// <summary>Trois plans de cam√©ra comment√©s avant la premi√®re nuit. Chacun peut la passer.</summary>
 public class IntroManager : MonoBehaviour
 {
-    [Header("CamÈra Intro")]
+    [Header("Cam√©ra Intro")]
     [SerializeField] private Transform introCameraPivot;
 
-    [Header("Points de camÈra")]
+    [Header("Points de cam√©ra")]
     [SerializeField] private Transform cameraPoint1;
     [SerializeField] private Transform cameraPoint2;
     [SerializeField] private Transform cameraPoint3;
@@ -20,197 +21,109 @@ public class IntroManager : MonoBehaviour
 
     [Header("Fade Noir")]
     [SerializeField] private Image blackFadeImage;
-    [SerializeField] private float blackFadeDuration = 1f;
+    [Tooltip("0 = dur√©e par d√©faut")]
+    [SerializeField] private float blackFadeDuration = 0.6f;
 
     [Header("Timing")]
-    [SerializeField] private float cameraMoveToPointDuration = 3f;
+    [Tooltip("Dur√©e de chaque plan. 0 = dur√©e par d√©faut")]
+    [SerializeField] private float cameraMoveToPointDuration = 4.5f;
 
-    [Header("Layers ‡ dÈsactiver")]
+    [Header("Layers √† d√©sactiver")]
     [SerializeField] private string[] layersToDisable = { "Player", "Enemy" };
 
     public GameObject Canvas;
 
-    private bool introPlaying = false;
-    private bool introSkipped = false;
-    private List<GameObject> disabledObjects = new List<GameObject>();
+    private const float DefaultShot = 4.5f, DefaultFade = 0.6f;
 
-    public static bool IntroFinished { get; private set; } = false;
+    private readonly List<GameObject> _disabled = new List<GameObject>();
+    private bool _playing;
+
+    public static bool IntroFinished { get; private set; }
+    public static bool Skip { get; set; }
+
+    private float Shot => cameraMoveToPointDuration > 0f ? cameraMoveToPointDuration : DefaultShot;
+    private float Fade => blackFadeDuration > 0f ? blackFadeDuration : DefaultFade;
+
+    private void Awake()
+    {
+        // Statiques : sans remise √† z√©ro, la deuxi√®me partie croyait l'intro d√©j√† finie.
+        IntroFinished = false;
+        Skip = false;
+    }
 
     private void Start()
     {
-        if (blackFadeImage != null)
-            blackFadeImage.color = new Color(0, 0, 0, 1f); 
-
+        SetBlack(1f);
         DisableGameObjects();
         HideAllTexts();
+        if (Canvas != null) Canvas.SetActive(false);
         StartCoroutine(PlayIntro());
-
-        Canvas.gameObject.SetActive(false);
     }
 
     private void DisableGameObjects()
     {
-        disabledObjects.Clear();
-        GameObject[] allObjects = GameObject.FindObjectsOfType<GameObject>();
-
-        foreach (GameObject obj in allObjects)
+        foreach (GameObject obj in FindObjectsByType<GameObject>(FindObjectsSortMode.None))
         {
             if (!obj.activeInHierarchy) continue;
-
             string layerName = LayerMask.LayerToName(obj.layer);
-
-            foreach (string layerToDisable in layersToDisable)
-            {
-                if (layerName == layerToDisable)
-                {
-                    disabledObjects.Add(obj);
-                    obj.SetActive(false);
-                    break;
-                }
-            }
+            if (System.Array.IndexOf(layersToDisable, layerName) < 0) continue;
+            _disabled.Add(obj);
+            obj.SetActive(false);
         }
-
-        Debug.Log($"[IntroManager] {disabledObjects.Count} objets dÈsactivÈs (par layer)");
-    }
-
-    private void EnableGameObjects()
-    {
-        foreach (GameObject obj in disabledObjects)
-            if (obj != null)
-                obj.SetActive(true);
-
-        disabledObjects.Clear();
-        Debug.Log("[IntroManager] Tous les objets sont rÈactivÈs");
-    }
-
-    // === Gestion des textes par plan ===
-    private void ShowText(GameObject textObject)
-    {
-        if (textObject != null) textObject.SetActive(true);
-    }
-
-    private void HideText(GameObject textObject)
-    {
-        if (textObject != null) textObject.SetActive(false);
     }
 
     private void HideAllTexts()
     {
-        HideText(cameraText1);
-        HideText(cameraText2);
-        HideText(cameraText3);
+        foreach (GameObject text in new[] { cameraText1, cameraText2, cameraText3 })
+            if (text != null) text.SetActive(false);
     }
 
     private IEnumerator PlayIntro()
     {
-        introPlaying = true;
-
-        HideAllTexts();
-        StartCoroutine(MoveCamera(cameraPoint1, cameraMoveToPointDuration));
-        yield return StartCoroutine(FadeFromBlack()); 
-        ShowText(cameraText1);                                                               
-        yield return new WaitForSeconds(cameraMoveToPointDuration);
-        HideText(cameraText1);
-        yield return StartCoroutine(FadeToBlack());   
-
-        HideAllTexts();
-        StartCoroutine(MoveCamera(cameraPoint2, cameraMoveToPointDuration));
-        yield return new WaitForSeconds(4);
-        yield return StartCoroutine(FadeFromBlack());
-        ShowText(cameraText2);
-        yield return new WaitForSeconds(1);
-        yield return new WaitForSeconds(cameraMoveToPointDuration);
-        yield return StartCoroutine(FadeToBlack());
-        HideText(cameraText2);
-
-        HideAllTexts();
-        StartCoroutine(MoveCamera(cameraPoint3, cameraMoveToPointDuration));
-        yield return new WaitForSeconds(4);
-        yield return StartCoroutine(FadeFromBlack());
-        ShowText(cameraText3);
-        yield return new WaitForSeconds(cameraMoveToPointDuration);
-        HideText(cameraText3);
-        yield return StartCoroutine(FadeToBlack());
-
-        introPlaying = false;
+        _playing = true;
+        yield return PlayShot(cameraPoint1, cameraText1);
+        yield return PlayShot(cameraPoint2, cameraText2);
+        yield return PlayShot(cameraPoint3, cameraText3);
         EndIntro();
     }
 
-    private IEnumerator MoveCamera(Transform targetPoint, float duration)
+    private IEnumerator PlayShot(Transform point, GameObject text)
     {
-        if (targetPoint == null || introCameraPivot == null) yield break;
+        if (Skip || point == null || introCameraPivot == null) yield break;
 
-        Vector3 startPos = introCameraPivot.position;
-        Quaternion startRot = introCameraPivot.rotation;
+        // Coupe franche derri√®re le noir, puis lente avanc√©e vers le point.
+        Vector3 end = point.position, start = end - point.forward * 1.5f;
+        introCameraPivot.rotation = point.rotation;
+        if (text != null) text.SetActive(true);
 
-        Vector3 targetPos = targetPoint.position;
-        Quaternion targetRot = targetPoint.rotation;
-
-        float elapsed = 0f;
-        while (elapsed < duration && !introSkipped)
+        for (float elapsed = 0f; elapsed < Shot && !Skip; elapsed += Time.deltaTime)
         {
-            elapsed += Time.deltaTime;
-            float t = Mathf.Clamp01(elapsed / duration);
-
-            introCameraPivot.position = Vector3.Lerp(startPos, targetPos, t);
-            introCameraPivot.rotation = Quaternion.Lerp(startRot, targetRot, t);
-
+            introCameraPivot.position = Vector3.Lerp(start, end, Mathf.SmoothStep(0f, 1f, elapsed / Shot));
+            SetBlack(1f - Mathf.Clamp01(Mathf.Min(elapsed, Shot - elapsed) / Fade));
             yield return null;
         }
 
-        introCameraPivot.position = targetPos;
-        introCameraPivot.rotation = targetRot;
+        SetBlack(1f);
+        if (text != null) text.SetActive(false);
     }
 
-    // === Fade Noir ===
-    private IEnumerator FadeToBlack()
+    private void SetBlack(float alpha)
     {
-        if (blackFadeImage == null) yield break;
-
-        float elapsed = 0f;
-        Color startColor = blackFadeImage.color;
-        Color targetColor = new Color(0, 0, 0, 1f); 
-
-        while (elapsed < blackFadeDuration && !introSkipped)
-        {
-            elapsed += Time.deltaTime;
-            blackFadeImage.color = Color.Lerp(startColor, targetColor, elapsed / blackFadeDuration);
-            yield return null;
-        }
-
-        blackFadeImage.color = targetColor; 
-    }
-
-    private IEnumerator FadeFromBlack()
-    {
-        if (blackFadeImage == null) yield break;
-
-        float elapsed = 0f;
-        Color startColor = blackFadeImage.color;
-        Color targetColor = new Color(0, 0, 0, 0f); 
-
-        while (elapsed < blackFadeDuration && !introSkipped)
-        {
-            elapsed += Time.deltaTime;
-            blackFadeImage.color = Color.Lerp(startColor, targetColor, elapsed / blackFadeDuration);
-            yield return null;
-        }
-
-        blackFadeImage.color = targetColor; 
+        if (blackFadeImage != null) blackFadeImage.color = new Color(0f, 0f, 0f, alpha);
     }
 
     private void EndIntro()
     {
-        Canvas.gameObject.SetActive(true);
+        _playing = false;
         IntroFinished = true;
-        EnableGameObjects();
+        if (Canvas != null) Canvas.SetActive(true);
+        foreach (GameObject obj in _disabled)
+            if (obj != null) obj.SetActive(true);
+        _disabled.Clear();
         HideAllTexts();
-        if (introCameraPivot != null)
-            introCameraPivot.gameObject.SetActive(false);
-
-        Debug.Log("[IntroManager] Intro terminÈe - Jeu commencÈ!");
-        blackFadeImage.gameObject.SetActive(false);
+        if (introCameraPivot != null) introCameraPivot.gameObject.SetActive(false);
+        if (blackFadeImage != null) blackFadeImage.gameObject.SetActive(false);
     }
 
-    public bool IsIntroPlaying() => introPlaying;
+    public bool IsIntroPlaying() => _playing;
 }

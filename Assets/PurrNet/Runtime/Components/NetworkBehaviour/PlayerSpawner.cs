@@ -89,15 +89,10 @@ namespace PurrNet
             float waitTime = 0f;
             IntroManager introManager = Object.FindObjectOfType<IntroManager>();
 
-            // Attendre la fin de l'intro (max 60 secondes)
-            while (introManager != null && !introManager.IsIntroPlaying() && waitTime < 60f)
-            {
-                waitTime += Time.deltaTime;
-                yield return null;
-            }
 
-            // Si IntroManager est présent et que l’intro est encore en cours, attendre qu’elle se termine
-            while (introManager != null && introManager.IsIntroPlaying() && waitTime < 60f)
+            // Attendre la fin de l'intro (max 60 secondes). Un invitÃ© arrivÃ© aprÃ¨s elle apparaÃ®t tout de suite :
+            // avant, il attendait une minute entiÃ¨re.
+            while (introManager != null && !IntroManager.IntroFinished && waitTime < 60f)
             {
                 waitTime += Time.deltaTime;
                 yield return null;
@@ -136,14 +131,12 @@ namespace PurrNet
                 newPlayer = UnityProxy.Instantiate(_playerPrefab, position, rotation, unityScene);
             }
 
-            // Donne la possession réseau au joueur
+            // Donne la possession rÃ©seau au joueur
             if (newPlayer.TryGetComponent(out NetworkIdentity identity))
                 identity.GiveOwnership(player);
 
-            // S'assurer que le joueur n'est actif qu'après la fin de l'intro
+            // S'assurer que le joueur n'est actif qu'aprÃ¨s la fin de l'intro
             newPlayer.SetActive(true);
-
-            PurrLogger.Log($"[PlayerSpawner] Joueur {player} spawné après l'intro.");
         }
     }
 }

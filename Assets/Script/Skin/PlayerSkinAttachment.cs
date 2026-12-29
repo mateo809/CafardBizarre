@@ -41,7 +41,7 @@ public class PlayerSkinAttachment : NetworkBehaviour
 
         if (!SkinUnlockManager.Instance.IsSkinUnlocked(skin))
         {
-            Debug.LogWarning($"[PlayerSkin] Skin verrouillé : {skinId}");
+            Debug.LogWarning($"[PlayerSkin] Skin verrouillÃ© : {skinId}");
             return;
         }
 
@@ -65,7 +65,7 @@ public class PlayerSkinAttachment : NetworkBehaviour
 
         if (_skinAnchor == null || _skinAnchor.gameObject.scene.rootCount == 0)
         {
-            Debug.LogError("[PlayerSkin] _skinAnchor n'est pas une instance de scène !");
+            Debug.LogError("[PlayerSkin] _skinAnchor n'est pas une instance de scÃ¨ne !");
             return;
         }
 

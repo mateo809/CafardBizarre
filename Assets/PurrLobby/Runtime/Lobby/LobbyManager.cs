@@ -59,11 +59,10 @@ namespace PurrLobby
 
         private void Awake()
         {
+            // De retour au menu, les boutons de la scène visent ce nouvel exemplaire :
+            // c'est l'ancien, gardé pendant la partie, qui doit partir.
             if (_instance != null && _instance != this)
-            {
-                Destroy(gameObject);
-                return;
-            }
+                Destroy(_instance.gameObject);
 
             _instance = this;
             DontDestroyOnLoad(gameObject);
@@ -159,7 +158,7 @@ namespace PurrLobby
                 _currentLobby = room;
                 OnRoomUpdated?.Invoke(room);
 
-                if (!IsStarting && room.Members.TrueForAll(x => x.IsReady))
+                if (!IsStarting && !OfflineMode.InMatch && room.Members.TrueForAll(x => x.IsReady))
                 {
                     IsStarting = true;
                     CallOnAllReady();
@@ -249,6 +248,12 @@ namespace PurrLobby
             {
                 EnsureProviderSet();
                 var room = await _currentProvider.CreateLobbyAsync(maxPlayers, roomProperties);
+                if (!room.IsValid)
+                {
+                    // Sans cela, l'écran « création du salon » restait affiché pour toujours.
+                    OnRoomJoinFailed?.Invoke("Steam");
+                    return;
+                }
                 _currentLobby = room;
                 OnRoomUpdated?.Invoke(room);
             });
@@ -385,6 +390,7 @@ namespace PurrLobby
 
         private void OnDestroy()
         {
+            if (_instance == this) _instance = null;
             _currentProvider = null;
             _lobbyDataHolder = null;
         }

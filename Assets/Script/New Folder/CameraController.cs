@@ -1,3 +1,4 @@
+using Cafard;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -27,85 +28,106 @@ public class CameraController : MonoBehaviour
     [SerializeField] private float _cameraRadius = 0.25f;
     [SerializeField] private float _wallZoomSpeed = 15f;
     [SerializeField] private LayerMask _collisionMask = ~0;
-    // Minimum distance enforced when a wall is hit
     [SerializeField] private float _minWallDistance = 0.8f;
 
+    private static CameraController _active;
+
+    private Camera _camera;
     private float yaw;
     private float pitch;
     private float currentDistance;
+    private float _shake;
+    private Vector3 _smoothPosition;
+    private bool _snap = true;
 
-    // Desired distance before wall correction (set by slope zoom)
-    private float _targetDistance;
+    /// <summary>Secoue la caméra du joueur local (0 à 1), selon l'option « tremblements ».</summary>
+    public static void Shake(float strength)
+    {
+        if (_active != null) _active._shake = Mathf.Clamp01(_active._shake + strength * GameSettings.Shake);
+    }
 
     public void Setup(Transform newTarget, RoachController1 controller)
     {
         target = newTarget;
         roachController = controller;
+        _active = this;
+        _camera = GetComponentInChildren<Camera>();
         if (target == null) return;
 
-        Vector3 angles = transform.eulerAngles;
-        yaw = angles.y;
-        pitch = angles.x;
+        yaw = target.eulerAngles.y;
+        pitch = 18f;
         currentDistance = distance;
-        _targetDistance = distance;
-
+        _snap = true;
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
     }
 
-    void LateUpdate()
+    /// <summary>Après une téléportation : la caméra ne traverse pas toute la carte.</summary>
+    public void Snap() => _snap = true;
+
+    private void OnDestroy()
+    {
+        if (_active == this) _active = null;
+    }
+
+    private void ReadLook()
+    {
+        if (CafardInput.Blocked) return;
+        float sensitivity = mouseSensitivity * GameSettings.Sensitivity;
+        Vector2 look = Mouse.current != null ? Mouse.current.delta.ReadValue() * sensitivity : Vector2.zero;
+        // Le stick donne une vitesse, la souris un déplacement.
+        if (CafardInput.Look != null)
+            look += CafardInput.Look.ReadValue<Vector2>() * (170f * GameSettings.Sensitivity * Time.deltaTime);
+
+        yaw += look.x;
+        pitch += GameSettings.InvertY ? look.y : -look.y;
+        pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
+    }
+
+    private void LateUpdate()
     {
         if (target == null) return;
+        ReadLook();
+        float dt = Time.deltaTime;
 
-        // ?? Mouse input ??????????????????????????????????????????????????????
-        Vector2 mouseDelta = Mouse.current != null ? Mouse.current.delta.ReadValue() : Vector2.zero;
-        yaw += mouseDelta.x * mouseSensitivity;
-        pitch -= mouseDelta.y * mouseSensitivity;
-        pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
-
-        // ?? Slope-based target distance ??????????????????????????????????????
-        float slopeTarget = distance;
+        float wanted = distance;
         if (roachController != null)
         {
-            Vector3 groundNormal = roachController.GetGroundNormal();
-            float dot = Mathf.Clamp01(Vector3.Dot(groundNormal, Vector3.up));
-            float t = dot * dot;
-            slopeTarget = Mathf.Lerp(maxDistance, minDistance, t);
+            float flat = Mathf.Clamp01(Vector3.Dot(roachController.GetGroundNormal(), Vector3.up));
+            wanted = Mathf.Lerp(maxDistance, minDistance, flat * flat);
+            if (roachController.InVehicle) wanted = maxDistance * 1.6f;
         }
 
-        _targetDistance = Mathf.Lerp(_targetDistance, slopeTarget, Time.deltaTime * zoomSmoothSpeed);
+        Vector3 pivot = target.position + Vector3.up * height;
+        Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
+        Vector3 back = -(rotation * Vector3.forward);
 
-        // ?? Compute desired camera position ??????????????????????????????????
-        Quaternion targetRotation = Quaternion.Euler(pitch, yaw, 0f);
-        Vector3 pivotPos = target.position + Vector3.up * height;
-        Vector3 desiredDir = -(targetRotation * Vector3.forward);   // direction FROM pivot TO camera
+        float allowed = wanted;
+        if (Physics.SphereCast(pivot, _cameraRadius, back, out RaycastHit hit, wanted, _collisionMask, QueryTriggerInteraction.Ignore))
+            allowed = Mathf.Max(hit.distance - _cameraRadius * 0.5f, _minWallDistance);
 
-        // ?? Wall collision: SphereCast from pivot toward camera ???????????????
-        float allowedDistance = _targetDistance;
+        float zoomSpeed = allowed < currentDistance ? _wallZoomSpeed : zoomSmoothSpeed;
+        currentDistance = _snap ? allowed : Mathf.Lerp(currentDistance, allowed, 1f - Mathf.Exp(-zoomSpeed * dt));
 
-        if (Physics.SphereCast(
-                pivotPos,
-                _cameraRadius,
-                desiredDir,
-                out RaycastHit hit,
-                _targetDistance,
-                _collisionMask,
-                QueryTriggerInteraction.Ignore))
+        Vector3 goal = pivot + back * currentDistance;
+        _smoothPosition = _snap ? goal : Vector3.Lerp(_smoothPosition, goal, 1f - Mathf.Exp(-followSmoothSpeed * dt));
+        Quaternion smoothRotation = _snap ? rotation : Quaternion.Slerp(transform.rotation, rotation, 1f - Mathf.Exp(-rotationSmoothSpeed * dt));
+        _snap = false;
+
+        Vector3 offset = Vector3.zero;
+        if (_shake > 0f)
         {
-            // Pull camera in front of the wall, with a small offset so it doesn't clip
-            allowedDistance = Mathf.Max(hit.distance - _cameraRadius * 0.5f, _minWallDistance);
+            _shake = Mathf.Max(0f, _shake - dt * 1.8f);
+            float strength = _shake * _shake * 0.35f;
+            float t = Time.unscaledTime * 32f;
+            offset = new Vector3(Mathf.PerlinNoise(t, 0f) - 0.5f, Mathf.PerlinNoise(0f, t) - 0.5f, 0f) * strength;
         }
+        transform.SetPositionAndRotation(_smoothPosition + smoothRotation * offset, smoothRotation);
 
-        // Snap inward instantly when a wall is hit; ease back out smoothly
-        if (allowedDistance < currentDistance)
-            currentDistance = Mathf.Lerp(currentDistance, allowedDistance, Time.deltaTime * _wallZoomSpeed);
-        else
-            currentDistance = Mathf.Lerp(currentDistance, allowedDistance, Time.deltaTime * zoomSmoothSpeed);
-
-        // ?? Final position & rotation ?????????????????????????????????????????
-        Vector3 targetPosition = pivotPos + desiredDir * currentDistance;
-
-        transform.position = Vector3.Lerp(transform.position, targetPosition, Time.deltaTime * followSmoothSpeed);
-        transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, Time.deltaTime * rotationSmoothSpeed);
+        if (_camera != null)
+        {
+            bool fast = roachController != null && (roachController.Boosted || roachController.DashReady01 < 0.4f);
+            _camera.fieldOfView = Mathf.Lerp(_camera.fieldOfView, GameSettings.Fov + (fast ? 7f : 0f), 1f - Mathf.Exp(-7f * dt));
+        }
     }
 }

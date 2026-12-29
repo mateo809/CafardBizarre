@@ -13,11 +13,10 @@ public class BackendCaller : MonoBehaviour
         using var req = UnityWebRequest.Get(baseUrl + "/user/me");
         if (authData.IsAuthenticated)
             req.SetRequestHeader("Authorization", "Bearer " + authData.Token);
+        req.timeout = 8;
         yield return req.SendWebRequest();
-        if (req.result == UnityWebRequest.Result.Success)
-            Debug.Log("User data: " + req.downloadHandler.text);
-        else
-            Debug.LogError("GetMe error: " + req.error);
+        if (req.result != UnityWebRequest.Result.Success)
+            Debug.LogWarning("[Backend] GetMe : " + req.error);
     }
 
     public IEnumerator UpdateHighscore(int timer, int money)
@@ -30,11 +29,10 @@ public class BackendCaller : MonoBehaviour
         req.SetRequestHeader("Content-Type", "application/json");
         if (authData.IsAuthenticated)
             req.SetRequestHeader("Authorization", "Bearer " + authData.Token);
+        req.timeout = 8;
         yield return req.SendWebRequest();
-        if (req.result == UnityWebRequest.Result.Success)
-            Debug.Log($"Highscore mis à jour : timer={timer}, money={money}");
-        else
-            Debug.LogError("UpdateHighscore error: " + req.error);
+        if (req.result != UnityWebRequest.Result.Success)
+            Debug.LogWarning("[Backend] UpdateHighscore : " + req.error);
     }
 
     public IEnumerator EquipCosmetic(int cosmeticId, string cosmeticName)
@@ -47,11 +45,10 @@ public class BackendCaller : MonoBehaviour
         req.SetRequestHeader("Content-Type", "application/json");
         if (authData.IsAuthenticated)
             req.SetRequestHeader("Authorization", "Bearer " + authData.Token);
+        req.timeout = 8;
         yield return req.SendWebRequest();
-        if (req.result == UnityWebRequest.Result.Success)
-            Debug.Log($"Cosmetic équipé : {cosmeticName} (id: {cosmeticId})");
-        else
-            Debug.LogError("EquipCosmetic error: " + req.error);
+        if (req.result != UnityWebRequest.Result.Success)
+            Debug.LogWarning("[Backend] EquipCosmetic : " + req.error);
     }
 
     public IEnumerator GetEquippedCosmetic(System.Action<int> onSuccess = null)
@@ -59,15 +56,15 @@ public class BackendCaller : MonoBehaviour
         using var req = UnityWebRequest.Get(baseUrl + "/cosmetics/equipped");
         if (authData.IsAuthenticated)
             req.SetRequestHeader("Authorization", "Bearer " + authData.Token);
+        req.timeout = 8;
         yield return req.SendWebRequest();
         if (req.result == UnityWebRequest.Result.Success)
         {
             var response = JsonUtility.FromJson<EquippedCosmeticResponse>(req.downloadHandler.text);
-            Debug.Log($"Cosmetic équipé : {response.equiped_cosmetic}");
             onSuccess?.Invoke(response.equiped_cosmetic);
         }
         else
-            Debug.LogError("GetEquippedCosmetic error: " + req.error);
+            Debug.LogWarning("[Backend] GetEquippedCosmetic : " + req.error);
     }
 
     public IEnumerator UnlockCosmetic(int cosmeticId, System.Action onSuccess = null)
@@ -80,14 +77,14 @@ public class BackendCaller : MonoBehaviour
         req.SetRequestHeader("Content-Type", "application/json");
         if (authData.IsAuthenticated)
             req.SetRequestHeader("Authorization", "Bearer " + authData.Token);
+        req.timeout = 8;
         yield return req.SendWebRequest();
         if (req.result == UnityWebRequest.Result.Success)
         {
-            Debug.Log($"Cosmetic débloqué : {cosmeticId}");
             onSuccess?.Invoke();
         }
         else
-            Debug.LogError("UnlockCosmetic error: " + req.error);
+            Debug.LogWarning("[Backend] UnlockCosmetic : " + req.error);
     }
 
     public IEnumerator GetUnlockedCosmetics(System.Action<List<CosmeticData>> onSuccess = null)
@@ -95,16 +92,16 @@ public class BackendCaller : MonoBehaviour
         using var req = UnityWebRequest.Get(baseUrl + "/cosmetics/unlocked");
         if (authData.IsAuthenticated)
             req.SetRequestHeader("Authorization", "Bearer " + authData.Token);
+        req.timeout = 8;
         yield return req.SendWebRequest();
         if (req.result == UnityWebRequest.Result.Success)
         {
             string json = $"{{\"items\":{req.downloadHandler.text}}}";
             var response = JsonUtility.FromJson<CosmeticListResponse>(json);
-            Debug.Log($"{response.items.Count} cosmetics débloqués");
             onSuccess?.Invoke(response.items);
         }
         else
-            Debug.LogError("GetUnlockedCosmetics error: " + req.error);
+            Debug.LogWarning("[Backend] GetUnlockedCosmetics : " + req.error);
     }
 
     public IEnumerator UnlockRandomCosmetic(System.Action<CosmeticData> onSuccess = null)
@@ -115,15 +112,15 @@ public class BackendCaller : MonoBehaviour
         req.SetRequestHeader("Content-Type", "application/json");
         if (authData.IsAuthenticated)
             req.SetRequestHeader("Authorization", "Bearer " + authData.Token);
+        req.timeout = 8;
         yield return req.SendWebRequest();
         if (req.result == UnityWebRequest.Result.Success)
         {
             var response = JsonUtility.FromJson<UnlockRandomResponse>(req.downloadHandler.text);
-            Debug.Log($"Nouveau cosmetic débloqué : {response.unlockedCosmetic.name}");
             onSuccess?.Invoke(response.unlockedCosmetic);
         }
         else
-            Debug.LogError("UnlockRandomCosmetic error: " + req.error);
+            Debug.LogWarning("[Backend] UnlockRandomCosmetic : " + req.error);
     }
 
     public IEnumerator GetParties(System.Action<List<PartyData>> onSuccess = null)
@@ -131,16 +128,16 @@ public class BackendCaller : MonoBehaviour
         using var req = UnityWebRequest.Get(baseUrl + "/party/get-parties");
         if (authData.IsAuthenticated)
             req.SetRequestHeader("Authorization", "Bearer " + authData.Token);
+        req.timeout = 8;
         yield return req.SendWebRequest();
         if (req.result == UnityWebRequest.Result.Success)
         {
             string json = $"{{\"items\":{req.downloadHandler.text}}}";
             var response = JsonUtility.FromJson<PartyListResponse>(json);
-            Debug.Log($"{response.items.Count} parties récupérées");
             onSuccess?.Invoke(response.items);
         }
         else
-            Debug.LogError("GetParties error: " + req.error);
+            Debug.LogWarning("[Backend] GetParties : " + req.error);
     }
 
     public IEnumerator SaveParty(int idParty, int actualMoney, int actualDay,
@@ -161,15 +158,15 @@ public class BackendCaller : MonoBehaviour
         req.SetRequestHeader("Content-Type", "application/json");
         if (authData.IsAuthenticated)
             req.SetRequestHeader("Authorization", "Bearer " + authData.Token);
+        req.timeout = 8;
         yield return req.SendWebRequest();
         if (req.result == UnityWebRequest.Result.Success)
         {
             var saved = JsonUtility.FromJson<PartyData>(req.downloadHandler.text);
-            Debug.Log($"Partie sauvegardée : id_party={idParty}, jour={actualDay}, argent={actualMoney}");
             onSuccess?.Invoke(saved);
         }
         else
-            Debug.LogError("SaveParty error: " + req.error);
+            Debug.LogWarning("[Backend] SaveParty : " + req.error);
     }
 
     public IEnumerator DeleteParty(int partyId, System.Action onSuccess = null)
@@ -178,14 +175,14 @@ public class BackendCaller : MonoBehaviour
         req.downloadHandler = new DownloadHandlerBuffer();
         if (authData.IsAuthenticated)
             req.SetRequestHeader("Authorization", "Bearer " + authData.Token);
+        req.timeout = 8;
         yield return req.SendWebRequest();
         if (req.result == UnityWebRequest.Result.Success)
         {
-            Debug.Log($"Partie {partyId} supprimée");
             onSuccess?.Invoke();
         }
         else
-            Debug.LogError("DeleteParty error: " + req.error);
+            Debug.LogWarning("[Backend] DeleteParty : " + req.error);
     }
 }
 

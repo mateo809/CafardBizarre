@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 926f90ba3d506ee7751dcd3822a15a2f, type: 3}
+  m_Name: CafardArt
+  m_EditorClassIdentifier: 
+  button: {fileID: 21300000, guid: d50e83b8576df1e4d9579ff3fe48543f, type: 3}
+  keycap: {fileID: 21300000, guid: 184738d3ec18e1c439b8dae71a4ad9ea, type: 3}
+  logo: {fileID: 21300000, guid: 4d054a85a65b6944a9e39a55b0723bb4, type: 3}
+  patternBlue: {fileID: 21300000, guid: bf742c3503029144e8d247d319d5ecfd, type: 3}
+  patternRed: {fileID: 21300000, guid: 92a01d4acc9b0b946a37599180087e50, type: 3}
+  patternGreen: {fileID: 21300000, guid: 2880b693bf67f1d42b7e93755bb5f6ae, type: 3}
+  dirtyScreen: {fileID: 21300000, guid: d27405200b87eee4a8ea790773aa9dfe, type: 3}
+  gaugeBack: {fileID: 21300000, guid: 5b82a84f26bb5b847ba823e16094d323, type: 3}
+  gaugeFace: {fileID: 21300000, guid: 0ac976995ab97e541acc5cc9dbe57cc1, type: 3}
+  gaugeNeedle: {fileID: 21300000, guid: f7f0aecda5569434095adb509a5f23d2, type: 3}
+  roachGreen: {fileID: 21300000, guid: af3f3b49366013244a668f20fb7cf902, type: 3}
+  roachYellow: {fileID: 21300000, guid: 7925f350f095ac94ebe8431c4c8a9d00, type: 3}
+  roachRed: {fileID: 21300000, guid: 30514aa1d55db114f9243f56cbe8b127, type: 3}
+  shrimp: {fileID: 21300000, guid: 88f7de20581ae764486ed2b70ab22d16, type: 3}
+  fishHead: {fileID: 21300000, guid: 5a648b7cf482e5b48be42b861e825aa4, type: 3}
+  octopus: {fileID: 21300000, guid: 0e31026dc6f0d8343b616a5bf3063fe6, type: 3}
+  puffer: {fileID: 21300000, guid: cee0b54607bb79b4f92caf005fbc98f8, type: 3}
+  shell: {fileID: 21300000, guid: 226fb65fbc31cec4d865b99e2e406ec4, type: 3}
+  handFont: {fileID: 11400000, guid: f541e09bfbfc9084b8ebb5ff9727f8b6, type: 2}
+  bodyFont: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  ambiance: {fileID: 8300000, guid: 7caeddc0a7ead9f49ba9f5c624a89e77, type: 3}
+  chase: {fileID: 8300000, guid: 85d865f2a67680949879ce647e7f728e, type: 3}
+  menu: {fileID: 8300000, guid: 8f2376ca315a2a748ae01e7c8c1921af, type: 3}
+  vent: {fileID: 6947546280401364644, guid: d5043bca273c5df448b209a3abebd5ca, type: 3}
+  trashBin: {fileID: 7602342695349368770, guid: 60a81d054e8b7894482c2fe57553d989, type: 3}
+  cardboardBox: {fileID: 3598195653540808849, guid: ec9f1d628d275974dab15260848fefbd, type: 3}
+  cabinet: {fileID: 3246363884881794126, guid: c959caebf4e276b47ab5362e36335720, type: 3}
+  phone: {fileID: 7610345134387402476, guid: 95d7dcfcb3189ab4c86b35b6c76dd40e, type: 3}
+  lamp: {fileID: 2527264123409622065, guid: 69fae7714546f6942abab8f0e225babb, type: 3}
+  radio: {fileID: 2811408189750377104, guid: d0a525aa373c7b945b29bbbacabf73b2, type: 3}
+  loot:
+  - {fileID: 4550590748460552211, guid: ab731b419fe07c043824ad8c52e3007e, type: 3}
+  - {fileID: 8585412762789678189, guid: 8cbed18086e38b346ad60f4d810c0976, type: 3}
+  - {fileID: 4253122476903008548, guid: d3d85f7fe59a27c4ebfa63b38697df43, type: 3}
+  - {fileID: 7847988091032724994, guid: 506ba538d43765f4d8ad5e34c4c3b2c2, type: 3}
+  - {fileID: 4150936898064136088, guid: 9f89dce73a1635e4da301dd3bd7558ff, type: 3}
+  - {fileID: 2552376449774683518, guid: 8571dd6bcdb686944bbdc1bd6ce11ea1, type: 3}
+  - {fileID: 6080121492822499465, guid: b9a025f4070638e4383fec9424ef5e0d, type: 3}
+  - {fileID: 4829705869680054978, guid: b472c7d2bd66e3944b0b062e338d6bdc, type: 3}
+  hats: {fileID: 11400000, guid: ae4500d12edb7cf4ca70deee3d899fd3, type: 2}
+  humans:
+  - {fileID: 3543220706390564648, guid: d008196d2e7500c4eb1242c78fc7d43e, type: 3}
+  - {fileID: 6328813972931838420, guid: 93aff815c810b284fb71005d596b0a0e, type: 3}

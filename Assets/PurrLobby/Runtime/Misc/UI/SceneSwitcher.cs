@@ -11,6 +11,7 @@ namespace PurrLobby
 
         public void SwitchScene()
         {
+            OfflineMode.Active = false;
             lobbyManager.SetLobbyStarted();
             SceneManager.LoadSceneAsync(nextScene);
         }

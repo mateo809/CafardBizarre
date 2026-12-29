@@ -1,8 +1,12 @@
-// SkinUnlockManager.cs
+using System;
 using System.Collections;
 using System.Collections.Generic;
+using Cafard;
 using UnityEngine;
 
+/// <summary>
+/// Chapeaux dÃ©bloquÃ©s. La progression locale suffit pour jouer ; le backend, s'il rÃ©pond, s'y ajoute.
+/// </summary>
 public class SkinUnlockManager : MonoBehaviour
 {
     private static SkinUnlockManager _instance;
@@ -20,7 +24,7 @@ public class SkinUnlockManager : MonoBehaviour
         }
     }
 
-    private HashSet<string> _unlockedIds = new();
+    private readonly HashSet<string> _unlockedIds = new HashSet<string>();
     private BackendCaller _backendCaller;
 
     private void Awake()
@@ -33,60 +37,56 @@ public class SkinUnlockManager : MonoBehaviour
         _instance = this;
         DontDestroyOnLoad(gameObject);
         _backendCaller = GetComponent<BackendCaller>();
+        foreach (string id in LocalStore.Profile.hats) _unlockedIds.Add(id);
     }
 
-    /// <summary>Charge les skins débloqués depuis le backend.</summary>
-    public void LoadUnlockedFromBackend(BackendCaller caller, System.Action onDone = null)
+    /// <summary>
+    /// Appelle toujours <paramref name="onDone"/> : tout de suite avec les dÃ©blocages locaux, puis une
+    /// seconde fois si le backend en connaÃ®t d'autres.
+    /// </summary>
+    public void LoadUnlockedFromBackend(BackendCaller caller, Action onDone = null)
     {
-        Debug.Log("[SkinUnlock] LoadUnlockedFromBackend appelé");
-        if (caller == null)
-        {
-            Debug.LogError("[SkinUnlock] caller est NULL !");
-            return;
-        }
-
+        onDone?.Invoke();
+        if (caller == null) return;
         StartCoroutine(caller.GetUnlockedCosmetics(cosmetics =>
         {
-            Debug.Log($"[SkinUnlock] Reçu {cosmetics?.Count} cosmetics du backend");
-            _unlockedIds.Clear();
-            foreach (var c in cosmetics)
-            {
-                Debug.Log($"[SkinUnlock] Ajout id: {c.id}");
-                _unlockedIds.Add(c.id.ToString());
-            }
-            Debug.Log($"[SkinUnlock] _unlockedIds final: {string.Join(",", _unlockedIds)}");
-            onDone?.Invoke();
+            bool changed = false;
+            foreach (CosmeticData cosmetic in cosmetics) changed |= _unlockedIds.Add(cosmetic.id.ToString());
+            if (changed) onDone?.Invoke();
         }));
     }
 
-    /// <summary>Déverrouille un skin et l'envoie au backend.</summary>
     public void UnlockSkin(string unlockId)
     {
-        if (string.IsNullOrEmpty(unlockId)) return;
-        if (_unlockedIds.Contains(unlockId)) return;
-
-        _unlockedIds.Add(unlockId);
-        Debug.Log($"[SkinUnlock] Skin déverrouillé localement : {unlockId}");
-
+        if (string.IsNullOrEmpty(unlockId) || !_unlockedIds.Add(unlockId)) return;
+        LocalStore.Profile.hats.Add(unlockId);
+        LocalStore.SaveProfile();
         if (_backendCaller != null && int.TryParse(unlockId, out int id))
             StartCoroutine(_backendCaller.UnlockCosmetic(id));
-        else
-            Debug.LogWarning("[SkinUnlock] Impossible d'envoyer au backend : BackendCaller manquant ou unlockId non numérique.");
     }
 
-    /// <summary>Vérifie si un skin est déverrouillé.</summary>
-    public bool IsSkinUnlocked(SkinData skin)
+    /// <summary>RÃ©compense de victoire. Renvoie le nom du chapeau gagnÃ©, ou une chaÃ®ne vide si tout est dÃ©bloquÃ©.</summary>
+    public string UnlockRandom()
     {
-        if (skin == null) return false;
-        return _unlockedIds.Contains(skin.unlockId);
+        SkinDatabase database = CafardArt.Instance.hats;
+        if (database == null) return "";
+        var locked = new List<SkinData>();
+        foreach (SkinData skin in database.GetAllSkins())
+            if (skin != null && !IsSkinUnlocked(skin)) locked.Add(skin);
+        if (locked.Count == 0) return "";
+        SkinData won = locked[UnityEngine.Random.Range(0, locked.Count)];
+        UnlockSkin(won.unlockId);
+        return won.skinName;
     }
 
+    public bool IsSkinUnlocked(SkinData skin)
+        => skin != null && (skin.isUnlockedByDefault || _unlockedIds.Contains(skin.unlockId));
 
-    /// <summary>Réinitialise tous les déverrouillages (debug).</summary>
     [ContextMenu("Reset All Unlocks")]
     public void ResetAllUnlocks()
     {
         _unlockedIds.Clear();
-        Debug.Log("[SkinUnlock] Tous les déverrouillages réinitialisés.");
+        LocalStore.Profile.hats.Clear();
+        LocalStore.SaveProfile();
     }
 }

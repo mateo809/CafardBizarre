@@ -26,11 +26,8 @@ public class BackendAuthManager : MonoBehaviour
 
     void Start()
     {
-        if (!SteamAPI.IsSteamRunning())
-        {
-            Debug.LogError("Steam not running");
+        if (!Cafard.SteamService.Available || string.IsNullOrEmpty(baseUrl))
             return;
-        }
 
         _webApiTicketCallback =
             Callback<GetTicketForWebApiResponse_t>.Create(OnWebApiTicket);
@@ -57,7 +54,7 @@ public class BackendAuthManager : MonoBehaviour
         string json = $"{{\"ticket\":\"{ticketHex}\"}}";
         byte[] body = Encoding.UTF8.GetBytes(json);
 
-        using var req = new UnityWebRequest(baseUrl + "/auth/steam", "POST");
+        using var req = new UnityWebRequest(baseUrl + "/auth/steam", "POST") { timeout = 8 };
         req.uploadHandler = new UploadHandlerRaw(body);
         req.downloadHandler = new DownloadHandlerBuffer();
         req.SetRequestHeader("Content-Type", "application/json");
@@ -72,7 +69,7 @@ public class BackendAuthManager : MonoBehaviour
         }
         else
         {
-            Debug.LogError("Auth error: " + req.error);
+            Debug.LogWarning("[Backend] Hors ligne, progression locale : " + req.error);
         }
     }
 
