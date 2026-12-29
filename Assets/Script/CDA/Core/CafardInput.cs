@@ -19,6 +19,17 @@ namespace Cafard
 
         static bool _ready;
 
+        /// <summary>Jette les actions d'un essai précédent (l'éditeur ne recharge pas le domaine).</summary>
+        public static void Reset()
+        {
+            foreach (InputAction action in Rebindable) action.Dispose();
+            Pause?.Dispose();
+            Look?.Dispose();
+            Rebindable.Clear();
+            Blocked = false;
+            _ready = false;
+        }
+
         public static void Init()
         {
             if (_ready) return;

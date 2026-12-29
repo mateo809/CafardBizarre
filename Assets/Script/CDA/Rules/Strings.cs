@@ -242,6 +242,7 @@ namespace Cafard.Rules
             { "intro.skip", ("ESPACE pour passer", "SPACE to skip") },
             { "scene.create", ("Créer un salon", "Create lobby") },
             { "scene.join", ("Rejoindre", "Join") },
+            { "scene.code", ("Code du salon", "Join code") },
             { "scene.browse", ("Parcourir", "Browse") },
             { "scene.quit", ("Quitter", "Quit") },
             { "scene.leave", ("Quitter", "Leave") },

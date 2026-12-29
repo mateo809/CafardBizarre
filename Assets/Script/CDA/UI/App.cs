@@ -21,17 +21,46 @@ namespace Cafard.UI
         MusicPlayer _music;
         GameObject _skipHint;
         string _scene;
+        int _handled = -1;
+        static App _app;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Boot()
         {
-            var app = new GameObject("Cafard").AddComponent<App>();
+            ResetStatics();
+            var app = _app = new GameObject("Cafard").AddComponent<App>();
             DontDestroyOnLoad(app.gameObject);
             GameSettings.ApplyAtBoot();
             CafardInput.Init();
             SceneManager.sceneLoaded += app.OnSceneLoaded;
             OfflineMode.ConnectionLost += app.OnConnectionLost;
             GameSettings.Changed += app.OnSettingsChanged;
+        }
+
+        /// <summary>
+        /// Le projet entre en mode Play sans recharger ni le domaine ni la scène (réglage « Enter Play Mode »).
+        /// L'événement sceneLoaded peut alors manquer pour la première scène : on la prépare ici.
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void FirstScene()
+        {
+            if (_app != null) _app.OnSceneLoaded(SceneManager.GetActiveScene(), LoadSceneMode.Single);
+        }
+
+        /// <summary>Sans rechargement du domaine, les statiques gardent les valeurs de l'essai précédent.</summary>
+        static void ResetStatics()
+        {
+            CafardInput.Reset();
+            OfflineMode.Active = OfflineMode.InMatch = false;
+            Session.Arrived();
+            Session.PendingNotice = "";
+            Launch.Resume = Launch.Endless = false;
+            MatchResult.Clear();
+            Window.IgnoreEscapeUntil = 0f;
+            RoachController1.All.Clear();
+            PlayerHealth.AllPlayers.Clear();
+            OfficerNPC.All.Clear();
+            ItemPickUp.All.Clear();
         }
 
         void OnDestroy()
@@ -43,7 +72,8 @@ namespace Cafard.UI
 
         void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
-            if (mode == LoadSceneMode.Additive) return;
+            if (mode == LoadSceneMode.Additive || scene.handle == _handled) return;
+            _handled = scene.handle;
             _scene = scene.name;
             Session.Arrived();
             Time.timeScale = 1f;
@@ -143,7 +173,7 @@ namespace Cafard.UI
     {
         static readonly Dictionary<string, string> Keys = new Dictionary<string, string>
         {
-            { "Create Lobby", "scene.create" }, { "Join", "scene.join" }, { "Browse", "scene.browse" }, { "QUit", "scene.quit" },
+            { "Create Lobby", "scene.create" }, { "Join code", "scene.code" }, { "Join", "scene.join" }, { "Browse", "scene.browse" }, { "QUit", "scene.quit" },
             { "Leave", "scene.leave" }, { "Ready", "scene.ready" }, { "Friends", "scene.friends" }, { "Lobby", "scene.lobby" },
             { "Creating room...", "scene.creating" }, { "Loading Room...", "scene.loading" }, { "Home", "scene.home" }, { "Retry", "scene.home" },
             { "HI drop item inside the bin", "scene.bin" }
@@ -181,8 +211,18 @@ namespace Cafard.UI
         {
             _mainView = FindFirstObjectByType<MainMenuView>(FindObjectsInactive.Include);
             _lobbyView = FindFirstObjectByType<LobbyView>(FindObjectsInactive.Include);
+            MakeRoom();
             Build();
             GameSettings.Changed += Rebuild;
+        }
+
+        /// <summary>Le cafard écrasé glisse dans le coin pour laisser la place aux nouveaux boutons.</summary>
+        void MakeRoom()
+        {
+            Transform splat = _mainView != null ? _mainView.transform.Find("Image (1)") : null;
+            if (splat == null) return;
+            ((RectTransform)splat).anchoredPosition = new Vector2(-1790f, 130f);
+            splat.localScale = Vector3.one * 0.7f;
         }
 
         void OnDestroy() => GameSettings.Changed -= Rebuild;
@@ -208,7 +248,7 @@ namespace Cafard.UI
             Canvas canvas = Kit.Canvas("Accueil Cafard", 10);
             canvas.transform.SetParent(transform, false);
             _home = canvas.gameObject.AddComponent<CanvasGroup>();
-            VerticalLayoutGroup column = Kit.At(Kit.Column(canvas.transform, 12f), 0f, 0.5f, 60f, -60f, 430f, 560f);
+            VerticalLayoutGroup column = Kit.At(Kit.Column(canvas.transform, 14f), 0f, 1f, 200f, -415f, 440f, 580f);
             Kit.Button(column.transform, Loc.T("home.solo"), () => StartSolo(false, false));
             if (save != null) Kit.Button(column.transform, Loc.T("home.resume", save.nextNight), () => StartSolo(true, false));
             if (profile.wins > 0) Kit.Button(column.transform, Loc.T("home.endless"), () => StartSolo(false, true));
