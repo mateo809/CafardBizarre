@@ -34,8 +34,17 @@ public class BackendAuthManager : MonoBehaviour
 
         SteamUser.GetAuthTicketForWebApi("unity");
     }
+
+    /// <summary>Steam répond parfois après la fermeture de la scène : sans ça, il appelait un objet détruit.</summary>
+    private void OnDestroy()
+    {
+        _webApiTicketCallback?.Dispose();
+        _webApiTicketCallback = null;
+    }
+
     private void OnWebApiTicket(GetTicketForWebApiResponse_t callback)
     {
+        if (this == null) return;
         if (callback.m_eResult != EResult.k_EResultOK)
         {
             Debug.LogError("Failed to get ticket: " + callback.m_eResult);
